@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Minimal Tracker</title>
+    <title>Minimal Ledger — Online & Cash</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- jsPDF libraries for PDF generation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -12,234 +12,423 @@
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     </style>
 </head>
-<body class="bg-white text-black min-h-screen p-4 sm:p-12">
+<body class="bg-white text-black min-h-screen">
 
-    <div class="max-w-4xl mx-auto">
-        <!-- Header & Summary -->
-        <header class="mb-10">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 mb-8 border-b-2 border-black pb-4">
-                <h1 class="text-2xl sm:text-4xl font-bold tracking-tight uppercase">Ledger</h1>
-                <button onclick="downloadPDF()" class="w-full sm:w-auto text-sm sm:text-base bg-gray-200 hover:bg-gray-300 text-black px-4 py-3 sm:py-2 font-medium tracking-wide uppercase transition-colors">
-                    Download PDF
-                </button>
-            </div>
-            
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-6 text-left">
-                <div>
-                    <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mb-1 sm:mb-2">Credit</p>
-                    <p id="total-credit" class="text-xl sm:text-3xl font-semibold text-gray-800">₹0</p>
-                </div>
-                <div>
-                    <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mb-1 sm:mb-2">Debit</p>
-                    <p id="total-debit" class="text-xl sm:text-3xl font-semibold text-gray-800">₹0</p>
-                </div>
-                <div>
-                    <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mb-1 sm:mb-2">Useless</p>
-                    <p id="total-useless" class="text-xl sm:text-3xl font-semibold text-gray-500">₹0</p>
-                </div>
-                <div class="sm:text-right">
-                    <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mb-1 sm:mb-2">Balance</p>
-                    <p id="total-balance" class="text-xl sm:text-3xl font-bold">₹0</p>
-                </div>
-            </div>
-        </header>
-
-        <!-- Form -->
-        <form id="tracker-form" class="mb-12 space-y-4">
-            <div class="flex flex-col sm:flex-row gap-4">
-                <input type="date" id="t-date" required
-                    class="w-full sm:w-1/2 p-3 sm:p-4 border border-gray-300 text-base sm:text-lg focus:outline-none focus:border-black transition-colors rounded-none">
-                <select id="t-type" required
-                    class="w-full sm:w-1/2 p-3 sm:p-4 border border-gray-300 text-base sm:text-lg focus:outline-none focus:border-black transition-colors rounded-none bg-white">
-                    <option value="debit">Debit (-)</option>
-                    <option value="credit">Credit (+)</option>
-                </select>
-            </div>
-            
-            <div>
-                <input type="text" id="t-desc" placeholder="Description" required autocomplete="off"
-                    class="w-full p-3 sm:p-4 border border-gray-300 text-base sm:text-lg focus:outline-none focus:border-black transition-colors rounded-none">
-                <p class="text-xs sm:text-sm text-gray-400 mt-2 ml-1">Tip: Press <kbd class="font-mono bg-gray-100 px-2 py-0.5 rounded">Alt + F</kbd> to auto-fill (Useless)</p>
-            </div>
-            
-            <input type="number" id="t-amount" placeholder="Amount (₹)" step="0.01" min="0" required
-                class="w-full p-3 sm:p-4 border border-gray-300 text-base sm:text-lg focus:outline-none focus:border-black transition-colors rounded-none">
-            
-            <button type="submit" 
-                class="w-full bg-black text-white p-3 sm:p-4 text-base sm:text-lg font-medium tracking-wide uppercase hover:bg-gray-800 transition-colors">
-                Add Entry
-            </button>
-        </form>
-
-        <!-- Transaction List -->
-        <div>
-            <h2 class="text-sm sm:text-base text-gray-500 uppercase tracking-wider mb-4 border-b border-gray-200 pb-3">Transactions</h2>
-            <div id="tx-list" class="space-y-4">
-                <!-- Items injected here -->
+    <!-- =================================================================== -->
+    <!-- BLOCK 1: TOP HEADER [UPDATED: Combined Net Balance added]           -->
+    <!-- =================================================================== -->
+    <header class="w-full border-b-2 border-black px-4 sm:px-8 py-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="flex items-baseline gap-6">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight uppercase">Ledger</h1>
+            <div class="text-sm sm:text-base text-gray-500">
+                Total Net: <span id="net-balance" class="font-bold text-black text-lg sm:text-xl ml-1">₹0</span>
             </div>
         </div>
-    </div>
+        <button onclick="downloadPDF()" class="w-full sm:w-auto text-sm bg-gray-200 hover:bg-gray-300 text-black px-5 py-2.5 font-medium tracking-wide uppercase transition-colors">
+            Download PDF
+        </button>
+    </header>
+    <!-- END BLOCK 1 -->
 
+
+    <!-- =================================================================== -->
+    <!-- MAIN 50/50 SPLIT WRAPPER [NEW: Left-Right Layout]                   -->
+    <!-- =================================================================== -->
+    <main class="w-full grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-gray-300 min-h-[calc(100vh-84px)]">
+
+        <!-- =============================================================== -->
+        <!-- BLOCK 2: LEFT SIDE — ONLINE / GPAY [UPDATED: Independent Block] -->
+        <!-- =============================================================== -->
+        <section id="section-online" class="p-4 sm:p-8 flex flex-col">
+
+            <!-- 2A. Online Summary -->
+            <div class="border-b border-black pb-4 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl sm:text-2xl font-bold uppercase tracking-wide">Online / GPay</h2>
+                    <span class="text-xs uppercase tracking-widest bg-black text-white px-2.5 py-1">Digital</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Credit</p>
+                        <p id="online-credit" class="text-lg sm:text-xl font-semibold text-gray-800">₹0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Debit</p>
+                        <p id="online-debit" class="text-lg sm:text-xl font-semibold text-gray-800">₹0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Useless</p>
+                        <p id="online-useless" class="text-lg sm:text-xl font-semibold text-red-700">₹0</p>
+                    </div>
+                    <div class="sm:text-right">
+                        <p class="text-xs text-gray-500 uppercase">Balance</p>
+                        <p id="online-balance" class="text-lg sm:text-xl font-bold">₹0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2B. Online Entry Form -->
+            <form id="form-online" class="mb-8 space-y-3 bg-gray-50 p-4 border border-gray-200">
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="date" id="online-date" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                    <select id="online-type" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                        <option value="debit">Debit (-)</option>
+                        <option value="credit">Credit (+)</option>
+                    </select>
+                </div>
+                <input type="text" id="online-desc" placeholder="Online Description (Alt + F for Useless)" required autocomplete="off"
+                    class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                <div class="flex gap-3">
+                    <input type="number" id="online-amount" placeholder="Amount (₹)" step="0.01" min="0" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                    <button type="submit"
+                        class="shrink-0 bg-black text-white px-6 py-2.5 text-sm font-medium tracking-wide uppercase hover:bg-gray-800 transition-colors">
+                        Add
+                    </button>
+                </div>
+            </form>
+
+            <!-- 2C. Online Transaction List -->
+            <div class="flex-1">
+                <h3 class="text-xs text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Online Transactions</h3>
+                <div id="tx-list-online" class="space-y-3"></div>
+            </div>
+
+        </section>
+        <!-- END BLOCK 2 -->
+
+
+        <!-- =============================================================== -->
+        <!-- BLOCK 3: RIGHT SIDE — CASH [NEW: Entire Cash System]            -->
+        <!-- =============================================================== -->
+        <section id="section-cash" class="p-4 sm:p-8 flex flex-col border-t-2 lg:border-t-0 border-black">
+
+            <!-- 3A. Cash Summary -->
+            <div class="border-b border-black pb-4 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl sm:text-2xl font-bold uppercase tracking-wide">Cash</h2>
+                    <span class="text-xs uppercase tracking-widest border border-black text-black px-2.5 py-1">Physical</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Credit</p>
+                        <p id="cash-credit" class="text-lg sm:text-xl font-semibold text-gray-800">₹0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Debit</p>
+                        <p id="cash-debit" class="text-lg sm:text-xl font-semibold text-gray-800">₹0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase">Useless</p>
+                        <p id="cash-useless" class="text-lg sm:text-xl font-semibold text-red-700">₹0</p>
+                    </div>
+                    <div class="sm:text-right">
+                        <p class="text-xs text-gray-500 uppercase">Balance</p>
+                        <p id="cash-balance" class="text-lg sm:text-xl font-bold">₹0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3B. Cash Entry Form -->
+            <form id="form-cash" class="mb-8 space-y-3 bg-gray-50 p-4 border border-gray-200">
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="date" id="cash-date" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                    <select id="cash-type" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                        <option value="debit">Debit (-)</option>
+                        <option value="credit">Credit (+)</option>
+                    </select>
+                </div>
+                <input type="text" id="cash-desc" placeholder="Cash Description (Alt + F for Useless)" required autocomplete="off"
+                    class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                <div class="flex gap-3">
+                    <input type="number" id="cash-amount" placeholder="Amount (₹)" step="0.01" min="0" required
+                        class="w-full p-2.5 border border-gray-300 bg-white text-sm sm:text-base focus:outline-none focus:border-black rounded-none">
+                    <button type="submit"
+                        class="shrink-0 bg-black text-white px-6 py-2.5 text-sm font-medium tracking-wide uppercase hover:bg-gray-800 transition-colors">
+                        Add
+                    </button>
+                </div>
+            </form>
+
+            <!-- 3C. Cash Transaction List -->
+            <div class="flex-1">
+                <h3 class="text-xs text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Cash Transactions</h3>
+                <div id="tx-list-cash" class="space-y-3"></div>
+            </div>
+
+        </section>
+        <!-- END BLOCK 3 -->
+
+    </main>
+
+
+    <!-- =================================================================== -->
+    <!-- JAVASCRIPT — ORGANIZED INTO 6 INDEPENDENT MODULES                   -->
+    <!-- =================================================================== -->
     <script>
-        // State
-        let transactions = JSON.parse(localStorage.getItem('minimal_tracker_data')) || [];
 
-        // DOM Elements
-        const form = document.getElementById('tracker-form');
-        const listEl = document.getElementById('tx-list');
-        const sumCreditEl = document.getElementById('total-credit');
-        const sumDebitEl = document.getElementById('total-debit');
-        const sumUselessEl = document.getElementById('total-useless');
-        const sumBalanceEl = document.getElementById('total-balance');
-        const descInput = document.getElementById('t-desc');
+        // =================================================================
+        // MODULE 1: STATE & STORAGE [BASE]
+        // =================================================================
+        const STORAGE_KEY = 'minimal_tracker_data';
+        let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
 
-        // Init
-        document.getElementById('t-date').valueAsDate = new Date();
-        render();
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+        }
 
-        // Keyboard Shortcut for (Useless)
-        descInput.addEventListener('keydown', function(e) {
-            if (e.altKey && e.key.toLowerCase() === 'f') {
-                e.preventDefault(); // Prevent default browser behavior
-                const currentVal = this.value.trim();
-                this.value = currentVal ? currentVal + ' (Useless)' : '(Useless)';
-            }
-        });
 
-        // Add Transaction
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const tx = {
-                id: Date.now().toString(),
-                date: document.getElementById('t-date').value,
-                type: document.getElementById('t-type').value,
-                desc: descInput.value.trim(),
-                amount: parseFloat(document.getElementById('t-amount').value) || 0
-            };
+        // =================================================================
+        // MODULE 2: HELPER FUNCTIONS [UPDATED: Reliable Local Date Fix]
+        // =================================================================
+        function getLocalDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
 
-            transactions.push(tx);
-            transactions.sort((a, b) => new Date(b.date) - new Date(a.date)); // Newest first
-            
-            saveData();
-            render();
-            
-            // Reset form fields except date
-            descInput.value = '';
-            document.getElementById('t-amount').value = '';
-            
-            // Auto-focus back to description box for continuous entry
-            descInput.focus();
-        });
+        function formatDateIN(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
+        }
 
-        // Delete Transaction
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function fmt(amount) {
+            const sign = amount < 0 ? '-' : '';
+            return sign + '₹' + Math.abs(amount).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function fmtPDF(amount) {
+            const sign = amount < 0 ? '-' : '';
+            return sign + 'Rs. ' + Math.abs(amount).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+
+        // =================================================================
+        // MODULE 3: KEYBOARD SHORTCUTS [UPDATED: Toggle (Useless) for both]
+        // =================================================================
+        function bindUselessShortcut(inputId) {
+            document.getElementById(inputId).addEventListener('keydown', function(e) {
+                if (e.altKey && e.key.toLowerCase() === 'f') {
+                    e.preventDefault();
+                    const val = this.value.trim();
+                    if (val.toUpperCase().includes('(USELESS)')) {
+                        this.value = val.replace(/\s*\(useless\)/gi, '').trim();
+                    } else {
+                        this.value = val ? val + ' (Useless)' : '(Useless)';
+                    }
+                }
+            });
+        }
+
+
+        // =================================================================
+        // MODULE 4: FORM HANDLERS [NEW: Separate Online & Cash Listeners]
+        // =================================================================
+        function setupForm(mode) {
+            const form = document.getElementById(`form-${mode}`);
+            const descEl = document.getElementById(`${mode}-desc`);
+            const amountEl = document.getElementById(`${mode}-amount`);
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const tx = {
+                    id: Date.now().toString(),
+                    mode: mode, // 'online' or 'cash'
+                    date: document.getElementById(`${mode}-date`).value,
+                    type: document.getElementById(`${mode}-type`).value,
+                    desc: descEl.value.trim(),
+                    amount: parseFloat(amountEl.value) || 0
+                };
+
+                transactions.push(tx);
+                transactions.sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+
+                saveData();
+                render();
+
+                descEl.value = '';
+                amountEl.value = '';
+                descEl.focus();
+            });
+        }
+
+
+        // =================================================================
+        // MODULE 5: RENDER & DELETE LOGIC [UPDATED: Dual Lists & Totals]
+        // =================================================================
         window.deleteTx = function(id) {
+            if (!confirm('Delete this entry?')) return;
             transactions = transactions.filter(t => t.id !== id);
             saveData();
             render();
+        };
+
+        function createRow(tx) {
+            const isCredit = tx.type === 'credit';
+            const sign = isCredit ? '+' : '-';
+            const isUseless = tx.desc.toUpperCase().includes('(USELESS)');
+
+            const div = document.createElement('div');
+            div.className = 'group flex justify-between items-center text-sm sm:text-base border-b border-gray-100 pb-3 pt-1 gap-3';
+            div.innerHTML = `
+                <div class="flex-1 min-w-0">
+                    <p class="${isUseless ? 'font-medium text-red-700' : 'font-medium text-gray-900'} break-words">${escapeHtml(tx.desc)}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">${formatDateIN(tx.date)}</p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    <span class="${isCredit ? 'text-black font-bold' : 'text-gray-600 font-medium'}">
+                        ${sign}${fmt(tx.amount)}
+                    </span>
+                    <button onclick="deleteTx('${tx.id}')" class="text-red-400 sm:text-gray-300 hover:text-red-600 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity p-1" title="Delete">✕</button>
+                </div>
+            `;
+            return div;
         }
 
-        // Save
-        function saveData() {
-            localStorage.setItem('minimal_tracker_data', JSON.stringify(transactions));
+        function updateSummaryUI(prefix, credit, debit, useless) {
+            const balance = credit - debit;
+            document.getElementById(`${prefix}-credit`).textContent = fmt(credit);
+            document.getElementById(`${prefix}-debit`).textContent = fmt(debit);
+            document.getElementById(`${prefix}-useless`).textContent = fmt(useless);
+
+            const balEl = document.getElementById(`${prefix}-balance`);
+            balEl.textContent = fmt(balance);
+            balEl.className = `text-lg sm:text-xl font-bold ${balance < 0 ? 'text-red-600' : 'text-black'}`;
+            return balance;
         }
 
-        // Format Currency
-        function fmt(amount) {
-            return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-        }
-
-        // Render
         function render() {
-            listEl.innerHTML = '';
-            let tCredit = 0, tDebit = 0, tUseless = 0;
+            const listOnline = document.getElementById('tx-list-online');
+            const listCash = document.getElementById('tx-list-cash');
+            listOnline.innerHTML = '';
+            listCash.innerHTML = '';
 
-            if (transactions.length === 0) {
-                listEl.innerHTML = '<p class="text-base text-gray-400 italic">No transactions yet.</p>';
-            } else {
-                transactions.forEach(tx => {
-                    if (tx.type === 'credit') {
-                        tCredit += tx.amount;
-                    } else {
-                        tDebit += tx.amount;
-                        // Check for (Useless) in description (case-insensitive)
-                        if (tx.desc.toUpperCase().includes('(USELESS)')) {
-                            tUseless += tx.amount;
-                        }
-                    }
+            let oCredit = 0, oDebit = 0, oUseless = 0, oCount = 0;
+            let cCredit = 0, cDebit = 0, cUseless = 0, cCount = 0;
 
-                    const isCredit = tx.type === 'credit';
-                    const sign = isCredit ? '+' : '-';
-                    
-                    const div = document.createElement('div');
-                    div.className = 'group flex flex-col sm:flex-row justify-between items-start sm:items-center text-base sm:text-lg border-b border-gray-100 pb-4 pt-2 gap-2 sm:gap-0';
-                    
-                    // Highlight Useless expenses slightly
-                    const isUselessDesc = tx.desc.toUpperCase().includes('(USELESS)');
-                    const descClass = isUselessDesc ? 'font-medium text-red-700' : 'font-medium text-gray-900';
+            transactions.forEach(tx => {
+                const mode = tx.mode || 'online'; // Old entries default to online
+                const isCredit = tx.type === 'credit';
+                const isUseless = !isCredit && tx.desc.toUpperCase().includes('(USELESS)');
 
-                    div.innerHTML = `
-                        <div class="flex-1 pr-4">
-                            <p class="${descClass} break-words">${tx.desc}</p>
-                            <p class="text-sm text-gray-500 mt-1">${new Date(tx.date).toLocaleDateString('en-IN')}</p>
-                        </div>
-                        <div class="w-full sm:w-auto text-left sm:text-right flex items-center justify-between sm:justify-end gap-4">
-                            <span class="${isCredit ? 'text-gray-900 font-bold' : 'text-gray-600'}">
-                                ${sign}${fmt(tx.amount)}
-                            </span>
-                            <button onclick="deleteTx('${tx.id}')" class="text-red-400 sm:text-gray-300 hover:text-red-500 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity p-2 text-xl sm:text-base" title="Delete">✕</button>
-                        </div>
-                    `;
-                    listEl.appendChild(div);
-                });
-            }
+                if (mode === 'cash') {
+                    if (isCredit) cCredit += tx.amount;
+                    else { cDebit += tx.amount; if (isUseless) cUseless += tx.amount; }
+                    listCash.appendChild(createRow(tx));
+                    cCount++;
+                } else {
+                    if (isCredit) oCredit += tx.amount;
+                    else { oDebit += tx.amount; if (isUseless) oUseless += tx.amount; }
+                    listOnline.appendChild(createRow(tx));
+                    oCount++;
+                }
+            });
 
-            // Update Summary
-            const balance = tCredit - tDebit;
-            
-            sumCreditEl.textContent = fmt(tCredit);
-            sumDebitEl.textContent = fmt(tDebit);
-            sumUselessEl.textContent = fmt(tUseless);
-            sumBalanceEl.textContent = fmt(balance);
-            
-            // Visual indicator for negative balance
-            sumBalanceEl.className = `text-xl sm:text-3xl font-bold ${balance < 0 ? 'text-gray-500' : 'text-black'}`;
+            if (oCount === 0) listOnline.innerHTML = '<p class="text-sm text-gray-400 italic py-4">No online entries yet.</p>';
+            if (cCount === 0) listCash.innerHTML = '<p class="text-sm text-gray-400 italic py-4">No cash entries yet.</p>';
+
+            const oBal = updateSummaryUI('online', oCredit, oDebit, oUseless);
+            const cBal = updateSummaryUI('cash', cCredit, cDebit, cUseless);
+
+            // Combined Net Balance
+            const netBal = oBal + cBal;
+            const netEl = document.getElementById('net-balance');
+            netEl.textContent = fmt(netBal);
+            netEl.className = `font-bold text-lg sm:text-xl ml-1 ${netBal < 0 ? 'text-red-600' : 'text-black'}`;
         }
 
-        // Generate PDF
+
+        // =================================================================
+        // MODULE 6: PDF EXPORT [UPDATED: Mode Column & Dual Balances]
+        // =================================================================
         window.downloadPDF = function() {
-            if (transactions.length === 0) return;
+            if (transactions.length === 0) {
+                alert('No transactions to export.');
+                return;
+            }
 
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF();
-            
+
             doc.setFontSize(18);
-            doc.text('Expense Ledger Report', 14, 22);
-            
-            const tableData = transactions.map(tx => [
-                new Date(tx.date).toLocaleDateString('en-IN'),
-                tx.desc,
-                tx.type.charAt(0).toUpperCase() + tx.type.slice(1),
-                fmt(tx.amount)
-            ]);
-            
+            doc.text('Expense Ledger Report (Online & Cash)', 14, 20);
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Generated: ${formatDateIN(getLocalDateString())}`, 14, 27);
+            doc.setTextColor(0);
+
+            let oBal = 0, cBal = 0, tUseless = 0;
+
+            const tableData = transactions.map(tx => {
+                const mode = tx.mode || 'online';
+                const isCredit = tx.type === 'credit';
+                if (mode === 'cash') cBal += isCredit ? tx.amount : -tx.amount;
+                else oBal += isCredit ? tx.amount : -tx.amount;
+                if (!isCredit && tx.desc.toUpperCase().includes('(USELESS)')) tUseless += tx.amount;
+
+                return [
+                    formatDateIN(tx.date),
+                    mode === 'cash' ? 'Cash' : 'Online / GPay',
+                    tx.desc,
+                    isCredit ? 'Credit (+)' : 'Debit (-)',
+                    fmtPDF(tx.amount)
+                ];
+            });
+
             doc.autoTable({
-                startY: 30,
-                head: [['Date', 'Description', 'Type', 'Amount']],
+                startY: 33,
+                head: [['Date', 'Mode', 'Description', 'Type', 'Amount']],
                 body: tableData,
                 theme: 'grid',
-                headStyles: { fillColor: [40, 40, 40] }
+                headStyles: { fillColor: [30, 30, 30] },
+                styles: { fontSize: 9 }
             });
-            
-            const finalY = doc.lastAutoTable.finalY || 30;
+
+            let finalY = (doc.lastAutoTable.finalY || 33) + 12;
+            if (finalY > 250) { doc.addPage(); finalY = 20; }
+
             doc.setFontSize(11);
-            doc.text(`Total Credit: ${sumCreditEl.textContent}`, 14, finalY + 10);
-            doc.text(`Total Debit: ${sumDebitEl.textContent}`, 14, finalY + 18);
-            doc.text(`Total Useless Expenses: ${sumUselessEl.textContent}`, 14, finalY + 26);
-            doc.text(`Final Balance: ${sumBalanceEl.textContent}`, 14, finalY + 34);
-            
-            doc.save(`Ledger_Report_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.pdf`);
-        }
+            doc.text(`Online / GPay Balance: ${fmtPDF(oBal)}`, 14, finalY);
+            doc.text(`Cash Balance: ${fmtPDF(cBal)}`, 14, finalY + 7);
+            doc.text(`Total Useless Expenses: ${fmtPDF(tUseless)}`, 14, finalY + 14);
+            doc.setFont(undefined, 'bold');
+            doc.text(`Combined Net Balance: ${fmtPDF(oBal + cBal)}`, 14, finalY + 23);
+
+            doc.save(`Ledger_Report_${formatDateIN(getLocalDateString()).replace(/\//g, '-')}.pdf`);
+        };
+
+
+        // =================================================================
+        // APP INITIALIZATION [UPDATED: DOMContentLoaded for Auto-Date]
+        // =================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = getLocalDateString();
+            document.getElementById('online-date').value = today;
+            document.getElementById('cash-date').value = today;
+
+            bindUselessShortcut('online-desc');
+            bindUselessShortcut('cash-desc');
+
+            setupForm('online');
+            setupForm('cash');
+
+            render();
+        });
+
     </script>
 </body>
 </html>
