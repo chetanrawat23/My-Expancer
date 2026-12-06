@@ -39,6 +39,15 @@
                 Download PDF
             </button>
 
+            <button onclick="exportBackup()" class="flex-1 sm:flex-none text-xs sm:text-sm border border-black text-black hover:bg-black hover:text-white px-4 py-2.5 font-medium tracking-wide uppercase transition-colors">
+                Backup
+            </button>
+
+            <button onclick="document.getElementById('restore-file').click()" class="flex-1 sm:flex-none text-xs sm:text-sm border border-black text-black hover:bg-black hover:text-white px-4 py-2.5 font-medium tracking-wide uppercase transition-colors">
+                Restore
+            </button>
+            <input type="file" id="restore-file" accept=".json" class="hidden" onchange="importBackup(event)">
+
             <button onclick="resetAllData()" class="flex-1 sm:flex-none text-xs sm:text-sm border border-red-600 text-red-600 hover:bg-red-600 hover:text-white px-4 py-2.5 font-medium tracking-wide uppercase transition-colors">
                 Reset
             </button>
@@ -183,7 +192,7 @@
 
 
     <!-- =================================================================== -->
-    <!-- JAVASCRIPT — ORGANIZED INTO 6 INDEPENDENT MODULES                   -->
+    <!-- JAVASCRIPT — ORGANIZED INTO 7 INDEPENDENT MODULES                   -->
     <!-- =================================================================== -->
     <script>
 
@@ -307,7 +316,7 @@
                 return;
             }
             if (!confirm('Warning: Isse aapka saara Online aur Cash data permanently delete ho jayega. Kya aap sure hain?')) return;
-            if (!confirm('Final Confirmation: Pehle PDF download kar liya na? OK dabate hi sab reset ho jayega.')) return;
+            if (!confirm('Final Confirmation: Pehle PDF ya Backup download kar liya na? OK dabate hi sab reset ho jayega.')) return;
 
             transactions = [];
             document.getElementById('pdf-from').value = '';
@@ -553,6 +562,82 @@
                 : formatDateIN(getLocalDateString()).replace(/\//g, '-');
 
             doc.save(`Ledger_Report_${fileSuffix}.pdf`);
+        };
+
+
+        // =================================================================
+        // MODULE 7: BACKUP & RESTORE (JSON)
+        // =================================================================
+        window.exportBackup = function() {
+            if (transactions.length === 0) {
+                alert('Backup ke liye koi data nahi hai.');
+                return;
+            }
+
+            const dataStr = JSON.stringify(transactions, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const dateStr = formatDateIN(getLocalDateString()).replace(/\//g, '-');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Ledger_Backup_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+
+        window.importBackup = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+
+                    if (!Array.isArray(parsed)) {
+                        alert('Invalid backup file: Ye sahi Ledger JSON file nahi hai.');
+                        return;
+                    }
+
+                    const validTxs = parsed
+                        .filter(tx => tx && tx.date && tx.type && typeof tx.desc === 'string' && !isNaN(parseFloat(tx.amount)))
+                        .map((tx, index) => ({
+                            id: tx.id ? String(tx.id) : String(Date.now() + index),
+                            mode: tx.mode === 'cash' ? 'cash' : 'online',
+                            date: String(tx.date),
+                            type: tx.type === 'credit' ? 'credit' : 'debit',
+                            desc: tx.desc.trim(),
+                            amount: parseFloat(tx.amount) || 0
+                        }));
+
+                    if (parsed.length > 0 && validTxs.length === 0) {
+                        alert('Is file mein koi valid transaction entries nahi mili.');
+                        return;
+                    }
+
+                    if (transactions.length > 0) {
+                        const ok = confirm(`Warning: Restore karne se aapka abhi ka data (${transactions.length} entries) replace ho kar backup file ki ${validTxs.length} entries aa jayengi. Continue karein?`);
+                        if (!ok) return;
+                    }
+
+                    transactions = validTxs;
+                    transactions.sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+
+                    saveData();
+                    render();
+                    alert(`Backup successfully restore ho gaya! (${transactions.length} entries loaded)`);
+                } catch (err) {
+                    console.error('Restore error:', err);
+                    alert('File read karne mein error aaya. Please ek valid .json backup file select karein.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+
+            reader.readAsText(file);
         };
 
 
